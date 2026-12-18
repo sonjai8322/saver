@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ภาพพักหน้าจอการ์ตูนผ่อนคลาย - Relaxing Cartoon Screensaver</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt for clean Thai typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Prompt', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #0d1326;
+            touch-action: manipulation;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Touch-friendly Range Slider for Car Head Unit */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.28);
+            height: 8px;
+            border-radius: 999px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        }
+
+        /* Lightweight translucent panels (reduced blur radius for lower GPU RAM) */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.38);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+        }
+
+        /* Smooth UI Fade Transition */
+        .ui-fade {
+            transition: opacity 0.45s ease, transform 0.45s ease;
+        }
+
+        .ui-hidden {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transform: translateY(12px);
+        }
+
+        .ui-hidden-top {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transform: translateY(-12px);
+        }
+
+        body.idle-cursor {
+            cursor: none;
+        }
+    </style>
+</head>
+<body class="relative text-white">
+
+    <!-- Main Animation Canvas -->
+    <canvas id="sceneCanvas"></canvas>
+
+    <!-- Minimalist Digital Clock (Top Left - High Contrast for Car Display) -->
+    <div id="clockContainer" class="fixed top-4 left-4 sm:top-6 sm:left-6 z-20 pointer-events-none transition-opacity duration-500">
+        <div class="glass-panel px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl inline-flex flex-col items-start">
+            <div class="flex items-center gap-2.5">
+                <div id="clockTime" class="text-4xl sm:text-5xl font-semibold tracking-wider drop-shadow-sm">00:00</div>
+                <span id="autoPeriodBadge" class="text-xs px-2.5 py-1 rounded-full bg-white/20 text-white font-normal">อัตโนมัติ • เช้าสดใส</span>
+            </div>
+            <div id="clockDate" class="text-xs sm:text-sm font-light opacity-90 mt-0.5 tracking-wide">วันศุกร์ที่ 18 ธันวาคม</div>
+        </div>
+    </div>
+
+    <!-- Top Right Eco / Car Screensaver Status Pill -->
+    <div id="topHint" class="fixed top-4 right-4 sm:top-6 sm:right-6 z-20 ui-fade">
+        <div class="glass-panel px-3.5 py-2 rounded-full text-xs font-light flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="statusText">Eco 30fps • ประหยัดแรม</span>
+        </div>
+    </div>
+
+    <!-- Bottom Automotive Touch Control Bar (Optimized for Portrait & Landscape) -->
+    <div id="controlBar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-2xl ui-fade">
+        <div class="glass-panel rounded-3xl p-3 flex flex-col gap-2.5">
+            
+            <!-- Row 1: Time of Day Selector (Large >=44px Touch Targets) -->
+            <div class="grid grid-cols-4 gap-1.5 bg-black/20 p-1.5 rounded-2xl">
+                <button onclick="setTimeMode('auto')" id="btn-auto" class="theme-btn min-h-[44px] px-2 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors bg-white/30 text-white shadow-sm" title="ปรับช่วงเวลาอัตโนมัติตามนาฬิกา">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-emerald-200 shrink-0"></i>
+                    <span>อัตโนมัติ</span>
+                </button>
+                <button onclick="setTimeMode('morning')" id="btn-morning" class="theme-btn min-h-[44px] px-2 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors text-white/80 hover:bg-white/15" title="เช้าสดใส">
+                    <i data-lucide="sun" class="w-4 h-4 text-amber-200 shrink-0"></i>
+                    <span>เช้าสดใส</span>
+                </button>
+                <button onclick="setTimeMode('evening')" id="btn-evening" class="theme-btn min-h-[44px] px-2 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors text-white/80 hover:bg-white/15" title="ยามเย็น">
+                    <i data-lucide="sunset" class="w-4 h-4 text-orange-300 shrink-0"></i>
+                    <span>ยามเย็น</span>
+                </button>
+                <button onclick="setTimeMode('night')" id="btn-night" class="theme-btn min-h-[44px] px-2 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors text-white/80 hover:bg-white/15" title="กลางคืน">
+                    <i data-lucide="moon" class="w-4 h-4 text-indigo-200 shrink-0"></i>
+                    <span>กลางคืน</span>
+                </button>
+            </div>
+
+            <!-- Row 2: Location & Character Switchers (Large Automotive Buttons) -->
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="cycleLocation()" id="btn-location" class="min-h-[46px] px-3.5 py-2 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 transition-all text-xs sm:text-sm font-medium flex items-center justify-center gap-2" title="เปลี่ยนสถานที่">
+                    <span id="locationEmoji" class="text-base">🌸</span>
+                    <span id="locationLabel" class="truncate">ทุ่งหญ้าซากุระ</span>
+                </button>
+
+                <button onclick="toggleCharacter()" id="btn-char" class="min-h-[46px] px-3.5 py-2 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 transition-all text-xs sm:text-sm font-medium flex items-center justify-center gap-2" title="เปลี่ยนตัวละคร">
+                    <span id="charEmoji" class="text-base">🐱</span>
+                    <span id="charLabel" class="truncate">น้องเหมียว</span>
+                </button>
+            </div>
+
+            <!-- Row 3: Audio Volume, Clock Toggle, Hide UI, Fullscreen -->
+            <div class="flex items-center justify-between gap-2">
+                <!-- Audio Toggle & Slider -->
+                <div class="flex items-center gap-2.5 bg-black/20 px-3 py-1 rounded-2xl flex-1 min-h-[46px]">
+                    <button onclick="toggleAudio()" id="btn-audio" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-white/20 transition-colors text-white shrink-0" title="เปิด/ปิดเสียง">
+                        <i id="audioIcon" data-lucide="volume-x" class="w-5 h-5 text-rose-200"></i>
+                    </button>
+                    <input type="range" id="volumeSlider" min="0" max="1" step="0.02" value="0.5" oninput="updateVolume(this.value)" class="w-full" title="ระดับเสียง">
+                </div>
+
+                <!-- Utility Buttons -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="toggleClock()" id="btn-clock" class="w-11 h-11 rounded-2xl bg-white/25 hover:bg-white/35 active:scale-95 transition-all flex items-center justify-center" title="แสดง/ซ่อนนาฬิกา">
+                        <i data-lucide="clock" class="w-5 h-5"></i>
+                    </button>
+
+                    <button onclick="forceHideUI()" class="w-11 h-11 rounded-2xl bg-white/15 hover:bg-white/30 active:scale-95 transition-all flex items-center justify-center" title="ซ่อนปุ่มทันที">
+                        <i data-lucide="eye-off" class="w-5 h-5"></i>
+                    </button>
+
+                    <button onclick="toggleFullscreen()" id="btn-fullscreen" class="w-11 h-11 rounded-2xl bg-white/15 hover:bg-white/30 active:scale-95 transition-all flex items-center justify-center" title="เต็มหน้าจอ">
+                        <i id="fullscreenIcon" data-lucide="maximize" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Audio Start Prompt -->
+    <div id="audioPrompt" onclick="toggleAudio()" class="fixed top-28 left-1/2 -translate-x-1/2 z-20 cursor-pointer ui-fade w-[90%] max-w-sm text-center">
+        <div class="glass-panel px-4 py-2.5 rounded-full text-xs sm:text-sm font-normal inline-flex items-center justify-center gap-2 hover:bg-white/25 transition-all shadow-lg">
+            <i data-lucide="music" class="w-4 h-4 text-amber-200 shrink-0"></i>
+            <span>แตะเพื่อเปิดเสียงดนตรี Lo-fi เบาๆ</span>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Lucide icons once
+        lucide.createIcons();
+
+        /**
+         * ============================================================================
+         * 1. ZERO-ALLOCATION STATE & CONFIGURATION (24/7 CAR HEAD-UNIT OPTIMIZED)
+         * ============================================================================
+         */
+        const LOCATIONS = [
+            { id: 'sakura', name: 'ทุ่งหญ้าซากุระ', emoji: '🌸' },
+            { id: 'beach',  name: 'ชายหาดริมทะเล',  emoji: '🏖️' },
+            { id: 'fuji',   name: 'ป่าสนภูเขาไฟฟูจิ', emoji: '🗻' },
+            { id: 'town',   name: 'เมืองริมคลอง',    emoji: '🏘️' }
+        ];
+
+        const CHARACTERS = [
+            { id: 'cat',   name: 'น้องเหมียว', emoji: '🐱' },
+            { id: 'bunny', name: 'น้องกระต่าย', emoji: '🐰' },
+            { id: 'both',  name: 'วิ่งคู่กัน',   emoji: '🐾' }
+        ];
+
+        const PERIOD_LABELS = {
+            morning: 'เช้าสดใส',
+            evening: 'ยามเย็น',
+            night:   'กลางคืน'
+        };
+
+        function detectPeriodByClock(hour = new Date().getHours()) {
+            if (hour >= 6 && hour < 17) return 'morning';
+            if (hour >= 17 && hour < 20) return 'evening';
+            return 'night';
+        }
+
+        const state = {
+            timeMode: 'auto',
+            theme: detectPeriodByClock(),
+            locationIndex: 0,
+            location: 'sakura',
+            characterIndex: 0,
+            character: 'cat',
+            showClock: true,
+            isPlayingAudio: false,
+            volume: 0.5,
+            uiVisible: true,
+            idleTimer: null,
+            idleDelay: 4000,
+            time: 0,
+            lastFrameTime: 0,
+            targetFpsInterval: 1000 / 30, // 30 FPS cap for low RAM/CPU/GPU
+            isPortrait: window.innerHeight > window.innerWidth,
+            groundLevelRatio: window.innerHeight > window.innerWidth ? 0.62 : 0.78,
+            colorsSettled: false
+        };
+
+        // Pre-allocated Float32Arrays for RGB color interpolation (zero GC allocations)
+        const currentColors = {
+            skyTop: new Float32Array([100, 181, 246]),
+            skyMid: new Float32Array([144, 202, 249]),
+            skyBottom: new Float32Array([227, 242, 253]),
+            sunColor: new Float32Array([255, 249, 196]),
+            farMountain: new Float32Array([144, 164, 174]),
+            midMountain: new Float32Array([120, 144, 156]),
+            hillBack: new Float32Array([129, 199, 132]),
+            hillFront: new Float32Array([102, 187, 106]),
+            pathColor: new Float32Array([239, 235, 233]),
+            pathEdge: new Float32Array([188, 170, 164]),
+            treeFoliage: new Float32Array([76, 175, 80]),
+            treeTrunk: new Float32Array([121, 85, 72]),
+            cloudColor: new Float32Array([255, 255, 255, 0.9]),
+            waterTop: new Float32Array([79, 195, 247]),
+            waterBottom: new Float32Array([3, 169, 244]),
+            sandColor: new Float32Array([255, 236, 179]),
+            starAlpha: 0,
+            fireflyAlpha: 0,
+            windowGlow: 0
+        };
+
+        const themes = {
+            morning: {
+                skyTop: [100, 181, 246],
+                skyMid: [144, 202, 249],
+                skyBottom: [227, 242, 253],
+                sunColor: [255, 249, 196],
+                farMountain: [144, 164, 174],
+                midMountain: [120, 144, 156],
+                hillBack: [129, 199, 132],
+                hillFront: [102, 187, 106],
+                pathColor: [239, 235, 233],
+                pathEdge: [188, 170, 164],
+                treeFoliage: [76, 175, 80],
+                treeTrunk: [121, 85, 72],
+                cloudColor: [255, 255, 255, 0.9],
+                waterTop: [79, 195, 247],
+                waterBottom: [3, 169, 244],
+                sandColor: [255, 236, 179],
+                starAlpha: 0,
+                fireflyAlpha: 0,
+                windowGlow: 0.1
+            },
+            evening: {
+                skyTop: [94, 53, 177],
+                skyMid: [239, 108, 0],
+                skyBottom: [255, 204, 128],
+                sunColor: [255, 224, 130],
+                farMountain: [103, 58, 183],
+                midMountain: [81, 45, 168],
+                hillBack: [85, 139, 47],
+                hillFront: [51, 105, 30],
+                pathColor: [215, 204, 200],
+                pathEdge: [141, 110, 99],
+                treeFoliage: [46, 125, 50],
+                treeTrunk: [78, 52, 46],
+                cloudColor: [255, 204, 188, 0.8],
+                waterTop: [255, 138, 101],
+                waterBottom: [94, 53, 177],
+                sandColor: [230, 190, 138],
+                starAlpha: 0.25,
+                fireflyAlpha: 0.4,
+                windowGlow: 0.75
+            },
+            night: {
+                skyTop: [13, 19, 38],
+                skyMid: [26, 35, 74],
+                skyBottom: [45, 58, 110],
+                sunColor: [255, 253, 231],
+                farMountain: [28, 37, 65],
+                midMountain: [20, 27, 48],
+                hillBack: [27, 67, 50],
+                hillFront: [18, 48, 36],
+                pathColor: [120, 130, 150],
+                pathEdge: [70, 80, 100],
+                treeFoliage: [20, 54, 40],
+                treeTrunk: [38, 30, 35],
+                cloudColor: [144, 164, 174, 0.25],
+                waterTop: [26, 35, 74],
+                waterBottom: [13, 19, 38],
+                sandColor: [140, 135, 125],
+                starAlpha: 1.0,
+                fireflyAlpha: 1.0,
+                windowGlow: 1.0
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 2. LEAK-FREE WEB AUDIO ENGINE (REUSABLE GRAPH & EXPLICIT CLEANUP)
+         * ============================================================================
+         */
+        class RelaxingAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.natureFilter = null;
+                this.natureLfo = null;
+                this.natureGain = null;
+                this.isRunning = false;
+                this.chordTimer = null;
+                this.ambientEventTimer = null;
+                this.chordIndex = 0;
+
+                this.chords = [
+                    [261.63, 329.63, 392.00, 493.88, 587.33],
+                    [220.00, 261.63, 329.63, 392.00, 493.88],
+                    [174.61, 220.00, 261.63, 329.63, 392.00],
+                    [196.00, 246.94, 293.66, 349.23, 440.00]
+                ];
+            }
+
+            init() {
+                if (this.ctx) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.setValueAtTime(state.volume, this.ctx.currentTime);
+                this.masterGain.connect(this.ctx.destination);
+
+                this.startAmbientNature();
+            }
+
+            startAmbientNature() {
+                // Compact 2-second looping pink noise buffer (~350KB RAM total)
+                const bufferSize = this.ctx.sampleRate * 2;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+
+                let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    b0 = 0.99886 * b0 + white * 0.0555179;
+                    b1 = 0.99332 * b1 + white * 0.0750759;
+                    b2 = 0.96900 * b2 + white * 0.1538520;
+                    b3 = 0.86650 * b3 + white * 0.3104856;
+                    b4 = 0.55000 * b4 + white * 0.5329522;
+                    b5 = -0.7616 * b5 - white * 0.0168980;
+                    data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.028;
+                    b6 = white * 0.115926;
+                }
+
+                const noiseSource = this.ctx.createBufferSource();
+                noiseSource.buffer = buffer;
+                noiseSource.loop = true;
+
+                this.natureFilter = this.ctx.createBiquadFilter();
+                this.natureFilter.type = 'lowpass';
+                this.natureFilter.frequency.setValueAtTime(380, this.ctx.currentTime);
+
+                this.natureLfo = this.ctx.createOscillator();
+                this.natureLfo.type = 'sine';
+                this.natureLfo.frequency.setValueAtTime(0.12, this.ctx.currentTime);
+
+                const lfoGain = this.ctx.createGain();
+                lfoGain.gain.setValueAtTime(180, this.ctx.currentTime);
+
+                this.natureLfo.connect(lfoGain);
+                lfoGain.connect(this.natureFilter.frequency);
+
+                this.natureGain = this.ctx.createGain();
+                this.natureGain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+
+                noiseSource.connect(this.natureFilter);
+                this.natureFilter.connect(this.natureGain);
+                this.natureGain.connect(this.masterGain);
+
+                noiseSource.start();
+                this.natureLfo.start();
+                this.updateEnvironmentSoundscape();
+            }
+
+            updateEnvironmentSoundscape() {
+                if (!this.ctx || !this.natureFilter || !this.natureLfo || !this.natureGain) return;
+                const now = this.ctx.currentTime;
+                if (state.location === 'beach') {
+                    this.natureFilter.frequency.setTargetAtTime(520, now, 0.5);
+                    this.natureLfo.frequency.setTargetAtTime(0.16, now, 0.5);
+                    this.natureGain.gain.setTargetAtTime(0.55, now, 0.5);
+                } else if (state.location === 'town') {
+                    this.natureFilter.frequency.setTargetAtTime(420, now, 0.5);
+                    this.natureLfo.frequency.setTargetAtTime(0.25, now, 0.5);
+                    this.natureGain.gain.setTargetAtTime(0.32, now, 0.5);
+                } else {
+                    this.natureFilter.frequency.setTargetAtTime(340, now, 0.5);
+                    this.natureLfo.frequency.setTargetAtTime(0.11, now, 0.5);
+                    this.natureGain.gain.setTargetAtTime(0.35, now, 0.5);
+                }
+            }
+
+            playWarmChord() {
+                if (!this.isRunning || !this.ctx || document.hidden) return;
+
+                const now = this.ctx.currentTime;
+                const chord = this.chords[this.chordIndex % this.chords.length];
+                this.chordIndex++;
+
+                for (let idx = 0; idx < chord.length; idx++) {
+                    const freq = chord[idx];
+                    const startTime = now + idx * 0.07;
+                    const duration = 5.0;
+
+                    const osc = this.ctx.createOscillator();
+                    const noteGain = this.ctx.createGain();
+                    const filter = this.ctx.createBiquadFilter();
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, startTime);
+                    osc.detune.setValueAtTime((Math.random() - 0.5) * 6, startTime);
+
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(720, startTime);
+                    filter.frequency.exponentialRampToValueAtTime(300, startTime + duration);
+
+                    noteGain.gain.setValueAtTime(0.0001, startTime);
+                    noteGain.gain.linearRampToValueAtTime(0.05, startTime + 0.6);
+                    noteGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+                    osc.connect(filter);
+                    filter.connect(noteGain);
+                    noteGain.connect(this.masterGain);
+
+                    osc.onended = () => {
+                        osc.disconnect();
+                        filter.disconnect();
+                        noteGain.disconnect();
+                    };
+
+                    osc.start(startTime);
+                    osc.stop(startTime + duration + 0.05);
+                }
+
+                if (Math.random() > 0.35) {
+                    this.playMelodyPluck(chord[Math.floor(Math.random() * chord.length)] * 2, now + 1.8);
+                }
+            }
+
+            playMelodyPluck(freq, startTime) {
+                if (!this.isRunning || !this.ctx || document.hidden) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, startTime);
+
+                gain.gain.setValueAtTime(0.0001, startTime);
+                gain.gain.linearRampToValueAtTime(0.03, startTime + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 2.3);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+
+                osc.onended = () => {
+                    osc.disconnect();
+                    gain.disconnect();
+                };
+
+                osc.start(startTime);
+                osc.stop(startTime + 2.4);
+            }
+
+            playNatureCreatureSound() {
+                if (!this.isRunning || !this.ctx || document.hidden) return;
+                const now = this.ctx.currentTime;
+
+                if (state.theme === 'night') {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(4100, now);
+
+                    gain.gain.setValueAtTime(0.0001, now);
+                    for (let i = 0; i < 4; i++) {
+                        const t = now + i * 0.14;
+                        gain.gain.linearRampToValueAtTime(0.008, t + 0.03);
+                        gain.gain.linearRampToValueAtTime(0.0005, t + 0.11);
+                    }
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+                    osc.start(now);
+                    osc.stop(now + 0.7);
+                    return;
+                }
+
+                if (state.location === 'beach') {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1450, now);
+                    osc.frequency.exponentialRampToValueAtTime(1850, now + 0.15);
+                    osc.frequency.exponentialRampToValueAtTime(1100, now + 0.55);
+
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.linearRampToValueAtTime(0.014, now + 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+                    osc.start(now);
+                    osc.stop(now + 0.65);
+                    return;
+                }
+
+                const chirps = Math.floor(Math.random() * 2) + 2;
+                for (let i = 0; i < chirps; i++) {
+                    const t = now + i * 0.18;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    const baseFreq = 2200 + Math.random() * 800;
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(baseFreq, t);
+                    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, t + 0.06);
+                    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.9, t + 0.12);
+
+                    gain.gain.setValueAtTime(0.0001, t);
+                    gain.gain.linearRampToValueAtTime(0.015, t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+
+                    osc.start(t);
+                    osc.stop(t + 0.15);
+                }
+            }
+
+            start() {
+                this.init();
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                this.isRunning = true;
+                this.masterGain.gain.setTargetAtTime(state.volume, this.ctx.currentTime, 0.3);
+                this.updateEnvironmentSoundscape();
+
+                clearInterval(this.chordTimer);
+                clearInterval(this.ambientEventTimer);
+
+                this.playWarmChord();
+                this.chordTimer = setInterval(() => this.playWarmChord(), 4800);
+
+                this.ambientEventTimer = setInterval(() => {
+                    if (Math.random() > 0.35) this.playNatureCreatureSound();
+                }, 6500);
+            }
+
+            stop() {
+                this.isRunning = false;
+                if (this.masterGain && this.ctx) {
+                    this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.3);
+                }
+                clearInterval(this.chordTimer);
+                clearInterval(this.ambientEventTimer);
+            }
+
+            setVolume(val) {
+                if (this.masterGain && this.ctx && this.isRunning) {
+                    this.masterGain.gain.setTargetAtTime(val, this.ctx.currentTime, 0.1);
+                }
+            }
+        }
+
+        const audioEngine = new RelaxingAudioEngine();
+
+        /**
+         * ============================================================================
+         * 3. CANVAS, CACHED GRADIENTS & TYPED-ARRAY POOLS (MINIMAL RAM)
+         * ============================================================================
+         */
+        const canvas = document.getElementById('sceneCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false }); // Opaque canvas saves GPU RAM
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        // Cached Gradients & Color Strings (Rebuilt only on resize or color change)
+        let cachedSkyGrad = null;
+        let cachedWaterGrad = null;
+        let cachedCanalGrad = null;
+        let cachedHaloGrad = null;
+        let cachedHaloX = -1;
+        let cachedHaloY = -1;
+        let gradientsDirty = true;
+
+        const colorStrings = {
+            sunSolid: '',
+            farMountain: '',
+            midMountain: '',
+            hillBack: '',
+            hillFront: '',
+            pathColor: '',
+            pathEdge: '',
+            pathEdgeHalf: '',
+            treeFoliage: '',
+            treeTrunk: '',
+            cloudColor: '',
+            sandColor: ''
+        };
+
+        function refreshColorStrings() {
+            colorStrings.sunSolid = `rgba(${currentColors.sunColor[0] | 0},${currentColors.sunColor[1] | 0},${currentColors.sunColor[2] | 0},0.95)`;
+            colorStrings.farMountain = `rgb(${currentColors.farMountain[0] | 0},${currentColors.farMountain[1] | 0},${currentColors.farMountain[2] | 0})`;
+            colorStrings.midMountain = `rgb(${currentColors.midMountain[0] | 0},${currentColors.midMountain[1] | 0},${currentColors.midMountain[2] | 0})`;
+            colorStrings.hillBack = `rgb(${currentColors.hillBack[0] | 0},${currentColors.hillBack[1] | 0},${currentColors.hillBack[2] | 0})`;
+            colorStrings.hillFront = `rgb(${currentColors.hillFront[0] | 0},${currentColors.hillFront[1] | 0},${currentColors.hillFront[2] | 0})`;
+            colorStrings.pathColor = `rgb(${currentColors.pathColor[0] | 0},${currentColors.pathColor[1] | 0},${currentColors.pathColor[2] | 0})`;
+            colorStrings.pathEdge = `rgb(${currentColors.pathEdge[0] | 0},${currentColors.pathEdge[1] | 0},${currentColors.pathEdge[2] | 0})`;
+            colorStrings.pathEdgeHalf = `rgba(${currentColors.pathEdge[0] | 0},${currentColors.pathEdge[1] | 0},${currentColors.pathEdge[2] | 0},0.5)`;
+            colorStrings.treeFoliage = `rgb(${currentColors.treeFoliage[0] | 0},${currentColors.treeFoliage[1] | 0},${currentColors.treeFoliage[2] | 0})`;
+            colorStrings.treeTrunk = `rgb(${currentColors.treeTrunk[0] | 0},${currentColors.treeTrunk[1] | 0},${currentColors.treeTrunk[2] | 0})`;
+            colorStrings.cloudColor = `rgba(${currentColors.cloudColor[0] | 0},${currentColors.cloudColor[1] | 0},${currentColors.cloudColor[2] | 0},${currentColors.cloudColor[3].toFixed(2)})`;
+            colorStrings.sandColor = `rgb(${currentColors.sandColor[0] | 0},${currentColors.sandColor[1] | 0},${currentColors.sandColor[2] | 0})`;
+        }
+
+        function rebuildCachedGradients() {
+            const groundY = height * state.groundLevelRatio;
+
+            cachedSkyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+            cachedSkyGrad.addColorStop(0, `rgb(${currentColors.skyTop[0] | 0},${currentColors.skyTop[1] | 0},${currentColors.skyTop[2] | 0})`);
+            cachedSkyGrad.addColorStop(0.55, `rgb(${currentColors.skyMid[0] | 0},${currentColors.skyMid[1] | 0},${currentColors.skyMid[2] | 0})`);
+            cachedSkyGrad.addColorStop(1, `rgb(${currentColors.skyBottom[0] | 0},${currentColors.skyBottom[1] | 0},${currentColors.skyBottom[2] | 0})`);
+
+            const horizonY = groundY - 68;
+            cachedWaterGrad = ctx.createLinearGradient(0, horizonY, 0, groundY + 12);
+            cachedWaterGrad.addColorStop(0, `rgb(${currentColors.waterTop[0] | 0},${currentColors.waterTop[1] | 0},${currentColors.waterTop[2] | 0})`);
+            cachedWaterGrad.addColorStop(1, `rgb(${currentColors.waterBottom[0] | 0},${currentColors.waterBottom[1] | 0},${currentColors.waterBottom[2] | 0})`);
+
+            const canalTop = groundY + 48;
+            cachedCanalGrad = ctx.createLinearGradient(0, canalTop, 0, height);
+            cachedCanalGrad.addColorStop(0, `rgb(${currentColors.waterTop[0] | 0},${currentColors.waterTop[1] | 0},${currentColors.waterTop[2] | 0})`);
+            cachedCanalGrad.addColorStop(1, `rgb(${currentColors.waterBottom[0] | 0},${currentColors.waterBottom[1] | 0},${currentColors.waterBottom[2] | 0})`);
+
+            cachedHaloX = -1; // Force sun halo rebuild on next draw
+            gradientsDirty = false;
+        }
+
+        function resizeCanvas() {
+            // Cap DPR at 1.25 to prevent huge framebuffer RAM usage on high-DPI car displays
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            state.isPortrait = height > width;
+            // Portrait car screen: give generous upper scenic view & place runner cleanly above bottom controls
+            state.groundLevelRatio = state.isPortrait ? 0.62 : 0.78;
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            gradientsDirty = true;
+        }
+        window.addEventListener('resize', resizeCanvas, { passive: true });
+        resizeCanvas();
+        refreshColorStrings();
+
+        // --- Pre-allocated Flat TypedArrays (Zero per-frame object allocations) ---
+        const CLOUD_COUNT = 6;
+        // [x, y, scale, speed] per cloud
+        const cloudData = new Float32Array(CLOUD_COUNT * 4);
+        for (let i = 0; i < CLOUD_COUNT; i++) {
+            const idx = i * 4;
+            cloudData[idx] = (i / CLOUD_COUNT) * 1400;
+            cloudData[idx + 1] = 60 + Math.random() * 140;
+            cloudData[idx + 2] = 0.6 + Math.random() * 0.55;
+            cloudData[idx + 3] = 12 + Math.random() * 9;
+        }
+
+        const STAR_COUNT = 50;
+        // [xRatio, yRatio, size, phase] per star
+        const starData = new Float32Array(STAR_COUNT * 4);
+        for (let i = 0; i < STAR_COUNT; i++) {
+            const idx = i * 4;
+            starData[idx] = Math.random();
+            starData[idx + 1] = Math.random() * 0.5;
+            starData[idx + 2] = 1 + Math.random() * 1.8;
+            starData[idx + 3] = Math.random() * Math.PI * 2;
+        }
+
+        const TREE_COUNT = 9;
+        // [x, scale] per tree
+        const treeData = new Float32Array(TREE_COUNT * 2);
+        for (let i = 0; i < TREE_COUNT; i++) {
+            treeData[i * 2] = i * 210 + Math.random() * 60;
+            treeData[i * 2 + 1] = 0.8 + Math.random() * 0.4;
+        }
+
+        const PALM_COUNT = 5;
+        // [x, scale, lean] per palm
+        const palmData = new Float32Array(PALM_COUNT * 3);
+        for (let i = 0; i < PALM_COUNT; i++) {
+            const idx = i * 3;
+            palmData[idx] = i * 340 + 100;
+            palmData[idx + 1] = 0.85 + Math.random() * 0.3;
+            palmData[idx + 2] = (i % 2 === 0 ? 1 : -1) * (0.14 + Math.random() * 0.14);
+        }
+
+        const SEAGULL_COUNT = 3;
+        // [x, y, speed, phase]
+        const seagullData = new Float32Array(SEAGULL_COUNT * 4);
+        for (let i = 0; i < SEAGULL_COUNT; i++) {
+            const idx = i * 4;
+            seagullData[idx] = 180 + i * 280;
+            seagullData[idx + 1] = 110 + (i % 3) * 40;
+            seagullData[idx + 2] = 30 + i * 5;
+            seagullData[idx + 3] = i * 1.4;
+        }
+
+        const HOUSE_COUNT = 7;
+        const HOUSE_WALLS = ['#FFF3E0', '#FFEBEE', '#E8F5E9', '#E3F2FD', '#F3E5F5'];
+        const HOUSE_ROOFS = ['#D84315', '#5D4037', '#AD1457', '#37474F'];
+        // [x, width, height, wallIdx, roofIdx, hasLamp]
+        const houseData = new Float32Array(HOUSE_COUNT * 6);
+        for (let i = 0; i < HOUSE_COUNT; i++) {
+            const idx = i * 6;
+            houseData[idx] = i * 240;
+            houseData[idx + 1] = 105 + (i % 3) * 24;
+            houseData[idx + 2] = 110 + (i % 2) * 32;
+            houseData[idx + 3] = i % HOUSE_WALLS.length;
+            houseData[idx + 4] = i % HOUSE_ROOFS.length;
+            houseData[idx + 5] = i % 2 === 0 ? 1 : 0;
+        }
+
+        const FG_COUNT = 22;
+        const FLOWER_COLORS = ['#FFF59D', '#F48FB1', '#FFFFFF', '#FFCC80'];
+        // [x, yOffset, colorIdx, size]
+        const fgData = new Float32Array(FG_COUNT * 4);
+        for (let i = 0; i < FG_COUNT; i++) {
+            const idx = i * 4;
+            fgData[idx] = i * 95 + Math.random() * 35;
+            fgData[idx + 1] = 10 + Math.random() * 42;
+            fgData[idx + 2] = i % FLOWER_COLORS.length;
+            fgData[idx + 3] = 3 + Math.random() * 2;
+        }
+
+        const PARTICLE_COUNT = 22;
+        // [x, y, vx, vy, size, phase]
+        const particleData = new Float32Array(PARTICLE_COUNT * 6);
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+            const idx = i * 6;
+            particleData[idx] = Math.random() * 1400;
+            particleData[idx + 1] = Math.random() * 700;
+            particleData[idx + 2] = -26 - Math.random() * 32;
+            particleData[idx + 3] = -6 + Math.random() * 18;
+            particleData[idx + 4] = 2.5 + Math.random() * 2.5;
+            particleData[idx + 5] = Math.random() * Math.PI * 2;
+        }
+
+        const COLOR_KEYS = [
+            'skyTop', 'skyMid', 'skyBottom', 'sunColor',
+            'farMountain', 'midMountain', 'hillBack', 'hillFront',
+            'pathColor', 'pathEdge', 'treeFoliage', 'treeTrunk',
+            'cloudColor', 'waterTop', 'waterBottom', 'sandColor'
+        ];
+        const SCALAR_KEYS = ['starAlpha', 'fireflyAlpha', 'windowGlow'];
+
+        function updateThemeColors(dt) {
+            if (state.colorsSettled && !gradientsDirty) return;
+
+            const target = themes[state.theme];
+            const speed = Math.min(dt * 2.4, 1);
+            let maxDiff = 0;
+
+            for (let k = 0; k < COLOR_KEYS.length; k++) {
+                const key = COLOR_KEYS[k];
+                const curr = currentColors[key];
+                const targ = target[key];
+                for (let i = 0; i < targ.length; i++) {
+                    const diff = targ[i] - curr[i];
+                    if (Math.abs(diff) > maxDiff) maxDiff = Math.abs(diff);
+                    curr[i] += diff * speed;
+                }
+            }
+
+            for (let s = 0; s < SCALAR_KEYS.length; s++) {
+                const key = SCALAR_KEYS[s];
+                const diff = target[key] - currentColors[key];
+                if (Math.abs(diff) > maxDiff) maxDiff = Math.abs(diff);
+                currentColors[key] += diff * speed;
+            }
+
+            refreshColorStrings();
+            rebuildCachedGradients();
+
+            if (maxDiff < 0.05) {
+                state.colorsSettled = true;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. DRAWING FUNCTIONS (PORTRAIT-ADAPTIVE & ZERO-ALLOCATION)
+         * ============================================================================
+         */
+        function drawSkyAndCelestials(t) {
+            if (gradientsDirty || !cachedSkyGrad) rebuildCachedGradients();
+
+            ctx.fillStyle = cachedSkyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Stars
+            if (currentColors.starAlpha > 0.01) {
+                for (let i = 0; i < STAR_COUNT; i++) {
+                    const idx = i * 4;
+                    const twinkle = 0.4 + 0.6 * Math.sin(t * 2.2 + starData[idx + 3]);
+                    ctx.fillStyle = `rgba(255,255,255,${(currentColors.starAlpha * twinkle).toFixed(2)})`;
+                    ctx.beginPath();
+                    ctx.arc(starData[idx] * width, starData[idx + 1] * height, starData[idx + 2], 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Sun or Moon
+            let sunX = width * 0.74;
+            let sunY = height * (state.isPortrait ? 0.19 : 0.22);
+            if (state.theme === 'evening') {
+                sunX = width * 0.68;
+                sunY = height * (state.isPortrait ? 0.34 : 0.44);
+            } else if (state.theme === 'night') {
+                sunX = width * 0.76;
+                sunY = height * (state.isPortrait ? 0.18 : 0.20);
+            }
+
+            if (!cachedHaloGrad || Math.abs(sunX - cachedHaloX) > 1 || Math.abs(sunY - cachedHaloY) > 1) {
+                cachedHaloX = sunX;
+                cachedHaloY = sunY;
+                const r = currentColors.sunColor[0] | 0;
+                const g = currentColors.sunColor[1] | 0;
+                const b = currentColors.sunColor[2] | 0;
+                cachedHaloGrad = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 135);
+                cachedHaloGrad.addColorStop(0, `rgba(${r},${g},${b},0.45)`);
+                cachedHaloGrad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+            }
+
+            ctx.fillStyle = cachedHaloGrad;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 135, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = colorStrings.sunSolid;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, state.theme === 'night' ? 30 : 42, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawClouds(dt) {
+            ctx.fillStyle = colorStrings.cloudColor;
+            for (let i = 0; i < CLOUD_COUNT; i++) {
+                const idx = i * 4;
+                cloudData[idx] -= cloudData[idx + 3] * dt;
+                if (cloudData[idx] < -200) cloudData[idx] = width + 200;
+
+                ctx.save();
+                ctx.translate(cloudData[idx], cloudData[idx + 1]);
+                ctx.scale(cloudData[idx + 2], cloudData[idx + 2]);
+
+                ctx.beginPath();
+                ctx.arc(0, 0, 28, 0, Math.PI * 2);
+                ctx.arc(26, -8, 34, 0, Math.PI * 2);
+                ctx.arc(58, 0, 26, 0, Math.PI * 2);
+                ctx.arc(30, 10, 24, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function drawMountainLayer(t, speed, baseHeightRatio, amplitude, colorStr) {
+            const baseY = height * baseHeightRatio;
+            const offset = (t * speed) % 1200;
+
+            ctx.fillStyle = colorStr;
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+
+            for (let x = -1200; x <= width + 1200; x += 75) {
+                const drawX = x - offset;
+                const wave = Math.sin(x * 0.004) * amplitude + Math.cos(x * 0.009) * (amplitude * 0.45);
+                ctx.lineTo(drawX, baseY - Math.abs(wave));
+            }
+
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // --- LOCATION 1: SAKURA MEADOW (ทุ่งหญ้าซากุระ) ---
+        function drawSakuraLocation(dt, t) {
+            const groundY = height * state.groundLevelRatio;
+            const rShift = state.isPortrait ? -0.04 : 0;
+
+            drawMountainLayer(t, 14, 0.72 + rShift, 100, colorStrings.farMountain);
+            drawMountainLayer(t, 28, 0.75 + rShift, 65, colorStrings.midMountain);
+            drawMountainLayer(t, 45, 0.78 + rShift, 32, colorStrings.hillBack);
+
+            const pinkMain = state.theme === 'night' ? 'rgba(216,130,165,0.92)' : 'rgba(255,183,197,0.96)';
+            const pinkHighlight = state.theme === 'night' ? 'rgba(244,172,200,0.85)' : 'rgba(255,228,235,0.92)';
+
+            for (let i = 0; i < TREE_COUNT; i++) {
+                const idx = i * 2;
+                treeData[idx] -= 65 * dt;
+                if (treeData[idx] < -150) treeData[idx] = width + 150 + (i * 19);
+
+                ctx.save();
+                ctx.translate(treeData[idx], groundY);
+                ctx.scale(treeData[idx + 1], treeData[idx + 1]);
+
+                ctx.fillStyle = colorStrings.treeTrunk;
+                ctx.beginPath();
+                ctx.roundRect(-8, -70, 16, 70, 6);
+                ctx.fill();
+
+                ctx.fillStyle = pinkMain;
+                ctx.beginPath();
+                ctx.arc(0, -92, 42, 0, Math.PI * 2);
+                ctx.arc(-28, -74, 28, 0, Math.PI * 2);
+                ctx.arc(28, -74, 28, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = pinkHighlight;
+                ctx.beginPath();
+                ctx.arc(-10, -100, 22, 0, Math.PI * 2);
+                ctx.arc(16, -86, 18, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            ctx.fillStyle = colorStrings.hillFront;
+            ctx.fillRect(0, groundY, width, height - groundY);
+
+            const pathTop = groundY + 14;
+            const pathHeight = 38;
+            ctx.fillStyle = colorStrings.pathColor;
+            ctx.fillRect(0, pathTop, width, pathHeight);
+
+            ctx.fillStyle = colorStrings.pathEdgeHalf;
+            ctx.fillRect(0, pathTop, width, 3);
+            ctx.fillRect(0, pathTop + pathHeight - 3, width, 3);
+
+            ctx.strokeStyle = colorStrings.treeFoliage;
+            ctx.lineWidth = 2;
+            for (let i = 0; i < FG_COUNT; i++) {
+                const idx = i * 4;
+                fgData[idx] -= 155 * dt;
+                if (fgData[idx] < -30) fgData[idx] = width + 30;
+                const fy = pathTop + pathHeight + fgData[idx + 1];
+                if (fy < height - 10) {
+                    ctx.beginPath();
+                    ctx.moveTo(fgData[idx], fy + 8);
+                    ctx.lineTo(fgData[idx], fy);
+                    ctx.stroke();
+
+                    ctx.fillStyle = FLOWER_COLORS[fgData[idx + 2]];
+                    ctx.beginPath();
+                    ctx.arc(fgData[idx], fy, fgData[idx + 3], 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // --- LOCATION 2: SUNSET BEACH (ชายหาดริมทะเล) ---
+        function drawBeachLocation(dt, t) {
+            const groundY = height * state.groundLevelRatio;
+            const horizonY = groundY - 68;
+
+            ctx.fillStyle = cachedWaterGrad;
+            ctx.fillRect(0, horizonY, width, groundY - horizonY + 15);
+
+            // Distant Sailboat
+            const boatX = (width + 180) - ((t * 14) % (width + 360));
+            ctx.save();
+            ctx.translate(boatX, horizonY - 2 + Math.sin(t * 2) * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.moveTo(0, -28);
+            ctx.lineTo(18, -4);
+            ctx.lineTo(0, -4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#8D6E63';
+            ctx.beginPath();
+            ctx.moveTo(-12, -3);
+            ctx.lineTo(22, -3);
+            ctx.lineTo(16, 4);
+            ctx.lineTo(-6, 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+            ctx.lineWidth = 2;
+            for (let row = 0; row < 4; row++) {
+                const wy = horizonY + 14 + row * 14;
+                const waveShift = Math.sin(t * 2 + row) * 24;
+                ctx.beginPath();
+                for (let wx = -40; wx < width + 40; wx += 90) {
+                    ctx.moveTo(wx + waveShift, wy);
+                    ctx.quadraticCurveTo(wx + 22 + waveShift, wy - 3, wx + 45 + waveShift, wy);
+                }
+                ctx.stroke();
+            }
+
+            // Seagulls
+            ctx.strokeStyle = state.theme === 'night' ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.85)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < SEAGULL_COUNT; i++) {
+                const idx = i * 4;
+                seagullData[idx] -= seagullData[idx + 2] * dt;
+                if (seagullData[idx] < -60) seagullData[idx] = width + 60;
+                const gy = seagullData[idx + 1] + Math.sin(t * 2.5 + seagullData[idx + 3]) * 8;
+                const wing = Math.sin(t * 7 + seagullData[idx + 3]) * 5;
+                ctx.beginPath();
+                ctx.moveTo(seagullData[idx] - 9, gy - wing);
+                ctx.quadraticCurveTo(seagullData[idx] - 4, gy - 4, seagullData[idx], gy);
+                ctx.quadraticCurveTo(seagullData[idx] + 4, gy - 4, seagullData[idx] + 9, gy - wing);
+                ctx.stroke();
+            }
+
+            // Sandy Beach
+            ctx.fillStyle = colorStrings.sandColor;
+            ctx.fillRect(0, groundY + 6, width, height - groundY);
+
+            const tideOffset = Math.sin(t * 1.8) * 7;
+            ctx.fillStyle = 'rgba(255,255,255,0.72)';
+            ctx.beginPath();
+            ctx.moveTo(0, groundY + 6);
+            for (let x = 0; x <= width; x += 45) {
+                const ripple = Math.sin(x * 0.03 + t * 2.5) * 3;
+                ctx.lineTo(x, groundY + 9 + tideOffset + ripple);
+            }
+            ctx.lineTo(width, groundY + 15 + tideOffset);
+            ctx.lineTo(0, groundY + 15 + tideOffset);
+            ctx.closePath();
+            ctx.fill();
+
+            // Palm Trees
+            for (let i = 0; i < PALM_COUNT; i++) {
+                const idx = i * 3;
+                palmData[idx] -= 68 * dt;
+                if (palmData[idx] < -150) palmData[idx] = width + 160;
+
+                ctx.save();
+                ctx.translate(palmData[idx], groundY + 10);
+                ctx.scale(palmData[idx + 1], palmData[idx + 1]);
+                const sway = Math.sin(t * 1.8 + palmData[idx] * 0.01) * 0.05;
+                ctx.rotate(palmData[idx + 2] + sway);
+
+                ctx.strokeStyle = '#6D4C41';
+                ctx.lineWidth = 11;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(12, -65, 4, -125);
+                ctx.stroke();
+
+                ctx.translate(4, -125);
+                ctx.fillStyle = colorStrings.treeFoliage;
+                for (let f = 0; f < 5; f++) {
+                    ctx.save();
+                    ctx.rotate((f - 2) * 0.55);
+                    ctx.beginPath();
+                    ctx.ellipse(24, 4, 28, 7, 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+                ctx.restore();
+            }
+
+            const pathTop = groundY + 18;
+            const pathHeight = 34;
+            ctx.fillStyle = 'rgba(188,143,102,0.45)';
+            ctx.fillRect(0, pathTop, width, pathHeight);
+
+            for (let i = 0; i < FG_COUNT; i++) {
+                const idx = i * 4;
+                fgData[idx] -= 155 * dt;
+                if (fgData[idx] < -30) fgData[idx] = width + 30;
+                const sy = pathTop + pathHeight + fgData[idx + 1];
+                if (sy < height - 10) {
+                    ctx.fillStyle = i % 2 === 0 ? '#FFF8E1' : '#FFAB91';
+                    ctx.beginPath();
+                    ctx.arc(fgData[idx], sy, fgData[idx + 3] + 1, 0, Math.PI, true);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // --- LOCATION 3: PINE FOREST & MOUNT FUJI (ป่าสนภูเขาไฟฟูจิ) ---
+        function drawFujiLocation(dt, t) {
+            const groundY = height * state.groundLevelRatio;
+            const rShift = state.isPortrait ? -0.04 : 0;
+
+            const fujiX = width * (state.isPortrait ? 0.54 : 0.62);
+            const fujiBaseY = groundY;
+            const fujiPeakY = height * (state.isPortrait ? 0.25 : 0.26);
+            const fujiHalfWidth = Math.min(width * (state.isPortrait ? 0.55 : 0.42), 400);
+
+            ctx.fillStyle = colorStrings.farMountain;
+            ctx.beginPath();
+            ctx.moveTo(fujiX - fujiHalfWidth, fujiBaseY);
+            ctx.quadraticCurveTo(fujiX - fujiHalfWidth * 0.35, fujiPeakY + (fujiBaseY - fujiPeakY) * 0.35, fujiX - 34, fujiPeakY);
+            ctx.lineTo(fujiX + 34, fujiPeakY);
+            ctx.quadraticCurveTo(fujiX + fujiHalfWidth * 0.35, fujiPeakY + (fujiBaseY - fujiPeakY) * 0.35, fujiX + fujiHalfWidth, fujiBaseY);
+            ctx.closePath();
+            ctx.fill();
+
+            const snowY = fujiPeakY + (fujiBaseY - fujiPeakY) * 0.32;
+            ctx.fillStyle = state.theme === 'night' ? 'rgba(224,232,255,0.85)' : 'rgba(255,255,255,0.94)';
+            ctx.beginPath();
+            ctx.moveTo(fujiX - 34, fujiPeakY);
+            ctx.lineTo(fujiX + 34, fujiPeakY);
+            ctx.lineTo(fujiX + fujiHalfWidth * 0.27, snowY);
+            ctx.lineTo(fujiX + fujiHalfWidth * 0.12, snowY - 12);
+            ctx.lineTo(fujiX, snowY + 8);
+            ctx.lineTo(fujiX - fujiHalfWidth * 0.14, snowY - 10);
+            ctx.lineTo(fujiX - fujiHalfWidth * 0.27, snowY);
+            ctx.closePath();
+            ctx.fill();
+
+            drawMountainLayer(t, 26, 0.75 + rShift, 60, colorStrings.midMountain);
+            drawMountainLayer(t, 45, 0.78 + rShift, 28, colorStrings.hillBack);
+
+            for (let i = 0; i < TREE_COUNT; i++) {
+                const idx = i * 2;
+                treeData[idx] -= 68 * dt;
+                if (treeData[idx] < -150) treeData[idx] = width + 150;
+
+                ctx.save();
+                ctx.translate(treeData[idx], groundY);
+                ctx.scale(treeData[idx + 1], treeData[idx + 1]);
+
+                ctx.fillStyle = colorStrings.treeTrunk;
+                ctx.beginPath();
+                ctx.roundRect(-6, -55, 12, 55, 4);
+                ctx.fill();
+
+                ctx.fillStyle = colorStrings.treeFoliage;
+                for (let tier = 0; tier < 3; tier++) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, -140 + tier * 25);
+                    ctx.lineTo(-34 + tier * 4, -75 + tier * 23);
+                    ctx.lineTo(34 - tier * 4, -75 + tier * 23);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            ctx.fillStyle = colorStrings.hillFront;
+            ctx.fillRect(0, groundY, width, height - groundY);
+
+            const pathTop = groundY + 14;
+            const pathHeight = 38;
+            ctx.fillStyle = colorStrings.pathColor;
+            ctx.fillRect(0, pathTop, width, pathHeight);
+
+            ctx.fillStyle = colorStrings.treeFoliage;
+            for (let i = 0; i < FG_COUNT; i++) {
+                const idx = i * 4;
+                fgData[idx] -= 155 * dt;
+                if (fgData[idx] < -30) fgData[idx] = width + 30;
+                const fy = pathTop + pathHeight + fgData[idx + 1];
+                if (fy < height - 10) {
+                    ctx.beginPath();
+                    ctx.ellipse(fgData[idx], fy, 7, 3.5, -0.3, 0, Math.PI * 2);
+                    ctx.ellipse(fgData[idx] + 5, fy, 7, 3.5, 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // --- LOCATION 4: COZY RIVERSIDE TOWN (เมืองริมคลอง) ---
+        function drawTownLocation(dt, t) {
+            const groundY = height * state.groundLevelRatio;
+            const rShift = state.isPortrait ? -0.04 : 0;
+
+            drawMountainLayer(t, 16, 0.74 + rShift, 52, colorStrings.farMountain);
+
+            const winAlpha = Math.max(0.25, currentColors.windowGlow).toFixed(2);
+            const winStyle = `rgba(255,224,130,${winAlpha})`;
+
+            for (let i = 0; i < HOUSE_COUNT; i++) {
+                const idx = i * 6;
+                houseData[idx] -= 52 * dt;
+                if (houseData[idx] < -200) houseData[idx] = width + 200;
+
+                const hx = houseData[idx];
+                const hw = houseData[idx + 1];
+                const hh = houseData[idx + 2];
+
+                ctx.save();
+                ctx.translate(hx, groundY);
+
+                ctx.fillStyle = state.theme === 'night' ? '#37474F' : HOUSE_WALLS[houseData[idx + 3]];
+                ctx.beginPath();
+                ctx.roundRect(0, -hh, hw, hh, [6, 6, 0, 0]);
+                ctx.fill();
+
+                ctx.fillStyle = state.theme === 'night' ? '#263238' : HOUSE_ROOFS[houseData[idx + 4]];
+                ctx.beginPath();
+                ctx.moveTo(-8, -hh);
+                ctx.lineTo(hw / 2, -hh - 36);
+                ctx.lineTo(hw + 8, -hh);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = winStyle;
+                for (let r = 0; r < 2; r++) {
+                    for (let c = 0; c < 2; c++) {
+                        ctx.beginPath();
+                        ctx.roundRect(20 + c * (hw - 58), -hh + 22 + r * 36, 18, 22, 4);
+                        ctx.fill();
+                    }
+                }
+
+                if (houseData[idx + 5] === 1) {
+                    const lx = hw + 22;
+                    ctx.strokeStyle = '#263238';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(lx, 0);
+                    ctx.lineTo(lx, -76);
+                    ctx.stroke();
+
+                    if (currentColors.windowGlow > 0.3) {
+                        ctx.fillStyle = `rgba(255,238,88,${(currentColors.windowGlow * 0.35).toFixed(2)})`;
+                        ctx.beginPath();
+                        ctx.arc(lx, -80, 24, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    ctx.fillStyle = '#FFF59D';
+                    ctx.beginPath();
+                    ctx.arc(lx, -80, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            const pathTop = groundY;
+            const pathHeight = 48;
+            ctx.fillStyle = colorStrings.pathColor;
+            ctx.fillRect(0, pathTop, width, pathHeight);
+
+            const brickOffset = (t * 155) % 48;
+            ctx.strokeStyle = colorStrings.pathEdgeHalf;
+            ctx.lineWidth = 2;
+            for (let bx = -48; bx < width + 48; bx += 48) {
+                ctx.strokeRect(bx - brickOffset, pathTop + 14, 44, 16);
+            }
+
+            const canalTop = pathTop + pathHeight;
+            ctx.fillStyle = cachedCanalGrad;
+            ctx.fillRect(0, canalTop, width, height - canalTop);
+
+            ctx.fillStyle = colorStrings.pathEdge;
+            ctx.fillRect(0, canalTop - 4, width, 7);
+
+            ctx.fillStyle = `rgba(255,245,157,${(0.15 + currentColors.windowGlow * 0.35).toFixed(2)})`;
+            for (let i = 0; i < FG_COUNT; i++) {
+                const idx = i * 4;
+                fgData[idx] -= 90 * dt;
+                if (fgData[idx] < -40) fgData[idx] = width + 40;
+                const ry = canalTop + 14 + (i % 4) * 16;
+                if (ry < height - 6) {
+                    ctx.beginPath();
+                    ctx.roundRect(fgData[idx], ry, 28 + Math.sin(t * 3 + i) * 8, 3, 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. CUTE 2D MINIMALIST JOGGING CHARACTERS (PORTRAIT CENTERED)
+         * ============================================================================
+         */
+        function drawSingleCharacter(t, charX, baseFootY, type, phaseOffset = 0, scale = 1) {
+            const cycle = t * 7.2 + phaseOffset;
+            const bounce = Math.abs(Math.sin(cycle)) * 12;
+            const bodyTilt = 0.14 + Math.sin(cycle * 2) * 0.03;
+
+            ctx.save();
+            ctx.translate(charX, baseFootY - bounce);
+            ctx.scale(scale, scale);
+
+            const shadowScale = 1 - (bounce / 35);
+            ctx.fillStyle = 'rgba(0,0,0,0.18)';
+            ctx.beginPath();
+            ctx.ellipse(0, bounce + 2, 26 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.rotate(bodyTilt);
+
+            const isBunny = type === 'bunny';
+            const furMain = isBunny ? '#FFF8F0' : '#FFE0B2';
+            const furAccent = isBunny ? '#F8BBD0' : '#FFAB91';
+            const scarfColor = isBunny ? '#4DD0E1' : '#FF7043';
+            const hoodieColor = isBunny ? '#F48FB1' : '#81C784';
+
+            // Back Arm
+            ctx.save();
+            ctx.translate(0, -38);
+            ctx.rotate(Math.sin(cycle + Math.PI) * 0.75);
+            ctx.fillStyle = furMain;
+            ctx.beginPath();
+            ctx.roundRect(-5, 0, 10, 22, 5);
+            ctx.fill();
+            ctx.restore();
+
+            // Back Leg
+            ctx.save();
+            ctx.translate(-3, -18);
+            ctx.rotate(Math.sin(cycle) * 0.85);
+            ctx.fillStyle = furMain;
+            ctx.beginPath();
+            ctx.roundRect(-6, 0, 12, 20, 6);
+            ctx.fill();
+            ctx.fillStyle = '#4DB6AC';
+            ctx.beginPath();
+            ctx.roundRect(-6, 15, 16, 8, 4);
+            ctx.fill();
+            ctx.restore();
+
+            // Tail
+            ctx.save();
+            ctx.translate(-14, -22);
+            ctx.rotate(Math.sin(cycle * 1.5) * 0.35);
+            if (isBunny) {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.arc(-5, 0, 8, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.strokeStyle = furAccent;
+                ctx.lineWidth = 7;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(-16, -6, -18, -22);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Torso
+            ctx.fillStyle = hoodieColor;
+            ctx.beginPath();
+            ctx.roundRect(-15, -45, 30, 30, 14);
+            ctx.fill();
+
+            // Front Leg
+            ctx.save();
+            ctx.translate(3, -18);
+            ctx.rotate(Math.sin(cycle + Math.PI) * 0.85);
+            ctx.fillStyle = furMain;
+            ctx.beginPath();
+            ctx.roundRect(-6, 0, 12, 20, 6);
+            ctx.fill();
+            ctx.fillStyle = '#4DB6AC';
+            ctx.beginPath();
+            ctx.roundRect(-6, 15, 16, 8, 4);
+            ctx.fill();
+            ctx.restore();
+
+            // Flowing Scarf Tail
+            const scarfWave = Math.sin(t * 9 + phaseOffset) * 5;
+            ctx.fillStyle = scarfColor;
+            ctx.beginPath();
+            ctx.moveTo(-10, -44);
+            ctx.quadraticCurveTo(-28, -46 + scarfWave, -40, -38 - scarfWave);
+            ctx.lineTo(-37, -30 - scarfWave);
+            ctx.quadraticCurveTo(-24, -37 + scarfWave, -8, -38);
+            ctx.closePath();
+            ctx.fill();
+
+            // Head
+            ctx.save();
+            ctx.translate(2, -62);
+            ctx.rotate(-bodyTilt * 0.5 + Math.sin(cycle * 2) * 0.04);
+
+            if (isBunny) {
+                ctx.save();
+                ctx.rotate(-0.2 + Math.sin(cycle) * 0.08);
+                ctx.fillStyle = furMain;
+                ctx.beginPath();
+                ctx.ellipse(-7, -28, 6, 18, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = furAccent;
+                ctx.beginPath();
+                ctx.ellipse(-7, -28, 3, 12, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                ctx.save();
+                ctx.rotate(0.15 + Math.cos(cycle) * 0.08);
+                ctx.fillStyle = furMain;
+                ctx.beginPath();
+                ctx.ellipse(5, -28, 6, 18, 0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = furAccent;
+                ctx.beginPath();
+                ctx.ellipse(5, -28, 3, 12, 0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            } else {
+                ctx.fillStyle = furMain;
+                ctx.beginPath();
+                ctx.moveTo(-16, -12);
+                ctx.lineTo(-13, -28);
+                ctx.lineTo(-2, -17);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(2, -17);
+                ctx.lineTo(13, -28);
+                ctx.lineTo(16, -12);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = furAccent;
+                ctx.beginPath();
+                ctx.moveTo(-13, -14);
+                ctx.lineTo(-12, -23);
+                ctx.lineTo(-5, -16);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.fillStyle = furMain;
+            ctx.beginPath();
+            ctx.arc(0, 0, 21, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (!isBunny) {
+                ctx.fillStyle = furAccent;
+                ctx.beginPath();
+                ctx.roundRect(-2, -20, 4, 7, 2);
+                ctx.roundRect(-8, -18, 3, 5, 2);
+                ctx.roundRect(5, -18, 3, 5, 2);
+                ctx.fill();
+            }
+
+            ctx.strokeStyle = '#4E342E';
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(-4, -2, 3.5, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(9, -2, 3.5, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255,138,128,0.55)';
+            ctx.beginPath();
+            ctx.ellipse(-7, 4, 4, 2.5, 0, 0, Math.PI * 2);
+            ctx.ellipse(12, 4, 4, 2.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FF8A80';
+            ctx.beginPath();
+            ctx.arc(3.5, 2, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#4E342E';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(3.5, 4.5, 3, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.stroke();
+
+            ctx.restore();
+
+            // Scarf Collar
+            ctx.fillStyle = scarfColor;
+            ctx.beginPath();
+            ctx.roundRect(-14, -47, 28, 9, 4.5);
+            ctx.fill();
+
+            // Front Arm
+            ctx.save();
+            ctx.translate(0, -38);
+            ctx.rotate(Math.sin(cycle) * 0.75);
+            ctx.fillStyle = furMain;
+            ctx.beginPath();
+            ctx.roundRect(-5, 0, 10, 22, 5);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function drawCharacters(t) {
+            const groundY = height * state.groundLevelRatio;
+            // Center-left framing in portrait mode so characters look balanced on vertical screens
+            const charX = width * (state.isPortrait ? 0.50 : 0.34);
+            const baseFootY = groundY + 32;
+            const charScale = state.isPortrait ? 1.15 : 1.0;
+
+            if (state.character === 'both') {
+                drawSingleCharacter(t, charX - 36 * charScale, baseFootY - 3, 'bunny', 0.9, 0.94 * charScale);
+                drawSingleCharacter(t, charX + 34 * charScale, baseFootY + 2, 'cat', 0, charScale);
+            } else {
+                drawSingleCharacter(t, charX, baseFootY, state.character, 0, charScale);
+            }
+        }
+
+        function drawAmbientParticles(dt, t) {
+            const isFirefly = currentColors.fireflyAlpha > 0.15;
+            if (!isFirefly && state.location !== 'sakura') return;
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const idx = i * 6;
+                particleData[idx] += particleData[idx + 2] * dt;
+                particleData[idx + 1] += (particleData[idx + 3] + Math.sin(t * 2 + particleData[idx + 5]) * 14) * dt;
+
+                if (particleData[idx] < -20) particleData[idx] = width + 20;
+                if (particleData[idx + 1] < 50) particleData[idx + 1] = height * 0.75;
+                if (particleData[idx + 1] > height * 0.8) particleData[idx + 1] = 100;
+
+                if (isFirefly) {
+                    const pulse = 0.4 + 0.6 * Math.sin(t * 3 + particleData[idx + 5]);
+                    const alpha = (currentColors.fireflyAlpha * pulse).toFixed(2);
+                    ctx.fillStyle = `rgba(255,245,157,${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(particleData[idx], particleData[idx + 1], particleData[idx + 4] * 1.6, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.save();
+                    ctx.translate(particleData[idx], particleData[idx + 1]);
+                    ctx.rotate(t * 1.8 + particleData[idx + 5]);
+                    ctx.fillStyle = 'rgba(255,192,203,0.85)';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, particleData[idx + 4] * 1.6, particleData[idx + 4] * 0.8, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 6. 30FPS POWER-SAVING ANIMATION LOOP (PAUSES WHEN HIDDEN)
+         * ============================================================================
+         */
+        function animate(now) {
+            requestAnimationFrame(animate);
+
+            if (document.hidden) {
+                state.lastFrameTime = now;
+                return;
+            }
+
+            const elapsed = now - state.lastFrameTime;
+            if (elapsed < state.targetFpsInterval) return;
+
+            const dt = Math.min(elapsed / 1000, 0.1);
+            state.lastFrameTime = now - (elapsed % state.targetFpsInterval);
+            state.time += dt;
+
+            updateThemeColors(dt);
+
+            drawSkyAndCelestials(state.time);
+            drawClouds(dt);
+
+            if (state.location === 'sakura') {
+                drawSakuraLocation(dt, state.time);
+            } else if (state.location === 'beach') {
+                drawBeachLocation(dt, state.time);
+            } else if (state.location === 'fuji') {
+                drawFujiLocation(dt, state.time);
+            } else if (state.location === 'town') {
+                drawTownLocation(dt, state.time);
+            }
+
+            drawCharacters(state.time);
+            drawAmbientParticles(dt, state.time);
+        }
+
+        /**
+         * ============================================================================
+         * 7. UI CONTROLS, AUTO CLOCK SYNC & IDLE MODE
+         * ============================================================================
+         */
+        function syncThemeWithClock() {
+            if (state.timeMode !== 'auto') return;
+            const detected = detectPeriodByClock();
+            if (state.theme !== detected) {
+                state.theme = detected;
+                state.colorsSettled = false;
+                updatePeriodBadge();
+            }
+        }
+
+        function updatePeriodBadge() {
+            const badge = document.getElementById('autoPeriodBadge');
+            if (!badge) return;
+            badge.textContent = state.timeMode === 'auto'
+                ? `อัตโนมัติ • ${PERIOD_LABELS[state.theme]}`
+                : `กำหนดเอง • ${PERIOD_LABELS[state.theme]}`;
+        }
+
+        function setTimeMode(mode) {
+            state.timeMode = mode;
+            state.theme = mode === 'auto' ? detectPeriodByClock() : mode;
+            state.colorsSettled = false;
+
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                btn.classList.remove('bg-white/30', 'text-white', 'shadow-sm');
+                btn.classList.add('text-white/80');
+            });
+
+            const activeBtn = document.getElementById(`btn-${mode}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-white/30', 'text-white', 'shadow-sm');
+                activeBtn.classList.remove('text-white/80');
+            }
+
+            updatePeriodBadge();
+            resetIdleTimer();
+        }
+
+        function cycleLocation() {
+            state.locationIndex = (state.locationIndex + 1) % LOCATIONS.length;
+            const loc = LOCATIONS[state.locationIndex];
+            state.location = loc.id;
+
+            document.getElementById('locationEmoji').textContent = loc.emoji;
+            document.getElementById('locationLabel').textContent = loc.name;
+
+            audioEngine.updateEnvironmentSoundscape();
+            resetIdleTimer();
+        }
+
+        const DAYS_THAI = ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'];
+        const MONTHS_THAI = [
+            'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+            'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+        ];
+        let lastMinuteStr = '';
+
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const timeStr = `${hours}:${minutes}`;
+
+            // Only touch DOM when minute actually changes
+            if (timeStr !== lastMinuteStr) {
+                lastMinuteStr = timeStr;
+                document.getElementById('clockTime').textContent = timeStr;
+                document.getElementById('clockDate').textContent =
+                    `${DAYS_THAI[now.getDay()]}ที่ ${now.getDate()} ${MONTHS_THAI[now.getMonth()]}`;
+                syncThemeWithClock();
+            }
+        }
+        setInterval(updateClock, 5000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                updateClock();
+                syncThemeWithClock();
+            }
+        });
+        updateClock();
+
+        function toggleCharacter() {
+            state.characterIndex = (state.characterIndex + 1) % CHARACTERS.length;
+            const char = CHARACTERS[state.characterIndex];
+            state.character = char.id;
+            document.getElementById('charEmoji').textContent = char.emoji;
+            document.getElementById('charLabel').textContent = char.name;
+            resetIdleTimer();
+        }
+
+        function toggleAudio() {
+            state.isPlayingAudio = !state.isPlayingAudio;
+            const icon = document.getElementById('audioIcon');
+            const prompt = document.getElementById('audioPrompt');
+
+            if (state.isPlayingAudio) {
+                audioEngine.start();
+                icon.setAttribute('data-lucide', 'volume-2');
+                icon.classList.remove('text-rose-200');
+                icon.classList.add('text-emerald-200');
+                if (prompt) prompt.style.display = 'none';
+            } else {
+                audioEngine.stop();
+                icon.setAttribute('data-lucide', 'volume-x');
+                icon.classList.remove('text-emerald-200');
+                icon.classList.add('text-rose-200');
+            }
+            lucide.createIcons();
+            resetIdleTimer();
+        }
+
+        function updateVolume(val) {
+            state.volume = parseFloat(val);
+            audioEngine.setVolume(state.volume);
+            if (state.volume > 0 && !state.isPlayingAudio) {
+                toggleAudio();
+            }
+            resetIdleTimer();
+        }
+
+        function toggleClock() {
+            state.showClock = !state.showClock;
+            const clockEl = document.getElementById('clockContainer');
+            const btnClock = document.getElementById('btn-clock');
+            if (state.showClock) {
+                clockEl.style.opacity = '1';
+                btnClock.classList.add('bg-white/25');
+                btnClock.classList.remove('bg-white/10', 'opacity-60');
+            } else {
+                clockEl.style.opacity = '0';
+                btnClock.classList.remove('bg-white/25');
+                btnClock.classList.add('bg-white/10', 'opacity-60');
+            }
+            resetIdleTimer();
+        }
+
+        function toggleFullscreen() {
+            const icon = document.getElementById('fullscreenIcon');
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+                icon.setAttribute('data-lucide', 'minimize');
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+                icon.setAttribute('data-lucide', 'maximize');
+            }
+            lucide.createIcons();
+            resetIdleTimer();
+        }
+
+        function showUI() {
+            if (!state.uiVisible) {
+                state.uiVisible = true;
+                document.body.classList.remove('idle-cursor');
+                document.getElementById('controlBar').classList.remove('ui-hidden');
+                document.getElementById('topHint').classList.remove('ui-hidden-top');
+                if (!state.isPlayingAudio) {
+                    const prompt = document.getElementById('audioPrompt');
+                    if (prompt) prompt.classList.remove('ui-hidden-top');
+                }
+            }
+        }
+
+        function hideUI() {
+            state.uiVisible = false;
+            document.body.classList.add('idle-cursor');
+            document.getElementById('controlBar').classList.add('ui-hidden');
+            document.getElementById('topHint').classList.add('ui-hidden-top');
+            const prompt = document.getElementById('audioPrompt');
+            if (prompt) prompt.classList.add('ui-hidden-top');
+        }
+
+        function forceHideUI() {
+            clearTimeout(state.idleTimer);
+            setTimeout(() => hideUI(), 150);
+        }
+
+        function resetIdleTimer() {
+            showUI();
+            clearTimeout(state.idleTimer);
+            state.idleTimer = setTimeout(hideUI, state.idleDelay);
+        }
+
+        ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach(evt => {
+            window.addEventListener(evt, resetIdleTimer, { passive: true });
+        });
+
+        window.onload = function () {
+            setTimeMode('auto');
+            resetIdleTimer();
+            state.lastFrameTime = performance.now();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
